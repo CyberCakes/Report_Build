@@ -1,32 +1,57 @@
 {% extends "base.html" %}
 
-{% block title %}Sales Report{% endblock %}
+{% block title %}Расширенный отчет{% endblock %}
 
 {% block content %}
     <h1 class="mb-4">📊 Отчет по продажам</h1>
-    <p><strong>Дата генерации:</strong> {{ now }}</p>
-    <p><strong>Всего записей:</strong> {{ data|length }}</p>
+    <p><strong>Дата генерации:</strong> {{ now|russian_date('full') }}</p>
+    <p><strong>Всего записей:</strong> {{ data|length }} {{ data|length|pluralize(['запись', 'записи', 'записей']) }}</p>
 
+    {# Пример группировки по полю 'category' (если есть), сортировка по сумме #}
+    {% set grouped = data|group_by('category') if data[0].get('category') else {} %}
+
+    {% if grouped %}
+        <h3>Группировка по категориям</h3>
+        {% for cat, items in grouped.items() %}
+            <div class="card mb-3">
+                <div class="card-header">Категория: {{ cat or 'Без категории' }}</div>
+                <div class="card-body">
+                    <p>Товаров: {{ items|length }}</p>
+                    <p>Общая сумма: {{ items|sum(attribute='total')|default(0)|currency }}</p>
+                </div>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <h3>Детализация</h3>
+    {# Сортируем товары по убыванию суммы #}
+    {% set sorted_data = data|sort_by('total', reverse=True) %}
     <table class="table table-striped">
         <thead>
             <tr>
                 <th>ID</th>
                 <th>Товар</th>
-                <th>Количество</th>
-                <th>Цена (руб)</th>
+                <th>Кол-во</th>
+                <th>Цена</th>
                 <th>Сумма</th>
+                <th>Краткое описание</th>
             </tr>
         </thead>
         <tbody>
-            {% for row in data %}
+        {% for row in sorted_data %}
             <tr>
                 <td>{{ row.id }}</td>
-                <td>{{ row.product }}</td>
-                <td>{{ row.quantity }}</td>
-                <td>{{ row.price }}</td>
-                <td>{{ row.quantity * row.price }}</td>
+                <td>{{ row.product|truncate_words(20) }}</td>
+                <td>{{ row.quantity }} {{ row.quantity|pluralize(['шт', 'шт', 'шт']) }}</td>
+                <td>{{ row.price|currency }}</td>
+                <td>{{ (row.quantity * row.price)|currency }}</td>
+                <td>{{ row.description|default('—')|truncate_words(30) }}</td>
             </tr>
-            {% endfor %}
+        {% endfor %}
         </tbody>
     </table>
+
+    <footer class="mt-5">
+        <small>Отчет сгенерирован системой. Телефон поддержки: {{ '+79123456789'|mask(2,2) }}</small>
+    </footer>
 {% endblock %}
